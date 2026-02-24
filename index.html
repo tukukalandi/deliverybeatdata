@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delivery Beat Details - India Post</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Libraries for Export Functionality -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        :root {
+            --indiapost-red: #D42027;
+            --indiapost-yellow: #FFD200;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fcfcfc;
+            background-image: radial-gradient(#e5e7eb 0.5px, transparent 0.5px);
+            background-size: 20px 20px;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(212, 32, 39, 0.1);
+        }
+
+        .suggestion-item:hover {
+            background-color: #fffbeb;
+            color: var(--indiapost-red);
+        }
+
+        .loading-spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid #ffffff;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .result-grid div {
+            padding: 1.25rem;
+            border-bottom: 1px solid #f3f4f6;
+        }
+
+        .indiapost-gradient {
+            background: linear-gradient(135deg, #D42027 0%, #B11B21 100%);
+        }
+        
+        .nav-active {
+            border-bottom: 4px solid var(--indiapost-yellow);
+            color: var(--indiapost-yellow) !important;
+        }
+
+        /* Custom scrollbar for data sheet */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: var(--indiapost-red);
+            border-radius: 10px;
+        }
+
+        .grand-total-row {
+            background-color: #fef2f2;
+            border-top: 2px solid var(--indiapost-red);
+        }
+
+        .download-btn {
+            transition: all 0.2s ease;
+        }
+        .download-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- Navigation Header -->
+    <nav class="indiapost-gradient shadow-lg sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-4">
+            <div class="flex flex-col md:flex-row justify-between items-center py-4 gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white p-1 rounded-lg">
+                        <svg class="w-8 h-8 text-[#D42027]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+                    </div>
+                    <div>
+                        <h1 class="text-white font-black text-xl leading-tight text-center md:text-left">INDIA POST</h1>
+                        <p class="text-[#FFD200] text-[10px] font-bold tracking-widest uppercase text-center md:text-left">Delivery Management</p>
+                    </div>
+                </div>
+                
+                <div class="flex gap-2">
+                    <button onclick="showPage('search')" id="nav-search" class="px-6 py-2 text-white font-bold transition-all nav-active hover:text-[#FFD200]">
+                        SEARCH TOOL
+                    </button>
+                    <button onclick="showPage('data')" id="nav-data" class="px-6 py-2 text-white font-bold transition-all hover:text-[#FFD200]">
+                        DATA SHEET
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="p-4 md:p-8">
+        <div class="max-w-6xl mx-auto">
+            
+            <!-- PAGE 1: SEARCH TOOL -->
+            <div id="page-search" class="page-container">
+                <!-- Database Statistics -->
+                <div id="statsSection" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 opacity-0 transition-opacity duration-500">
+                    <div class="glass-card rounded-xl p-4 shadow-md border-l-4 border-[#D42027]">
+                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Offices</p>
+                        <p id="statOffices" class="text-2xl font-black text-[#D42027]">0</p>
+                    </div>
+                    <div class="glass-card rounded-xl p-4 shadow-md border-l-4 border-[#D42027]">
+                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Delivery Beats</p>
+                        <p id="statBeats" class="text-2xl font-black text-[#D42027]">0</p>
+                    </div>
+                    <div class="glass-card rounded-xl p-4 shadow-md border-l-4 border-[#D42027]">
+                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Beats (Postman / Daksevak)</p>
+                        <p id="statRatio" class="text-2xl font-black text-[#D42027]">0 / 0</p>
+                    </div>
+                </div>
+
+                <!-- Main Search Area -->
+                <div class="glass-card rounded-2xl shadow-2xl p-6 mb-8 border-t-4 border-[#FFD200]">
+                    <div class="flex flex-col md:flex-row gap-4">
+                        <div class="relative flex-grow">
+                            <label for="officeSearch" class="block text-sm font-bold text-gray-700 mb-1">Enter Office Name</label>
+                            <input 
+                                type="text" 
+                                id="officeSearch" 
+                                autocomplete="off"
+                                placeholder="Start typing name..." 
+                                class="w-full px-4 py-4 rounded-xl border border-gray-200 focus:ring-2 focus:ring-[#D42027] focus:border-transparent outline-none transition-all text-lg shadow-inner"
+                            >
+                            <div id="suggestions" class="absolute z-10 w-full mt-2 bg-white border border-gray-100 rounded-xl shadow-2xl max-h-64 overflow-y-auto hidden"></div>
+                        </div>
+                        
+                        <div class="flex items-end">
+                            <button onclick="fetchData()" id="fetchBtn" class="w-full md:w-auto px-8 py-4 indiapost-gradient hover:opacity-90 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg active:scale-95">
+                                <span id="btnText">UPDATE DATA</span>
+                                <div id="btnLoader" class="loading-spinner hidden"></div>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="statusMsg" class="mt-4 text-sm text-center font-semibold h-5"></div>
+                </div>
+
+                <!-- Search Results -->
+                <div id="resultContainer" class="hidden animate-fade-in mb-6">
+                    <div class="glass-card rounded-2xl shadow-2xl overflow-hidden border-none">
+                        <div class="indiapost-gradient px-6 py-5 flex justify-between items-center">
+                            <h2 id="resultTitle" class="text-xl font-bold text-white uppercase tracking-wider">Office Name</h2>
+                            <div class="h-8 w-8 bg-[#FFD200] rounded-full flex items-center justify-center shadow-inner">
+                                <svg class="w-5 h-5 text-[#D42027]" fill="currentColor" viewBox="0 0 20 20"><path d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.714l-4 1.714a1 1 0 00-.555.832V10.104l3.261 1.415a1 1 0 01.554.832v.283l3.851 1.65a1 1 0 00.994-1.74l-3.851-1.65a1 1 0 01-.554-.832v-.283l-3.261-1.415V8.939l3.002 1.287a1 1 0 00.82-.015l7-3a1 1 0 000-1.84l-7-3z"></path></svg>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0 bg-white result-grid">
+                            <div class="flex flex-col hover:bg-red-50"><span class="text-[10px] font-bold text-[#D42027] uppercase tracking-widest mb-1">Postman Beats</span><span id="colC" class="text-2xl font-black text-gray-800">-</span></div>
+                            <div class="flex flex-col hover:bg-red-50"><span class="text-[10px] font-bold text-[#D42027] uppercase tracking-widest mb-1">Daksevak Beats</span><span id="colD" class="text-2xl font-black text-gray-800">-</span></div>
+                            <div class="flex flex-col hover:bg-red-50"><span class="text-[10px] font-bold text-[#D42027] uppercase tracking-widest mb-1">Daksevak Non-Delivery</span><span id="colE" class="text-2xl font-black text-gray-800">-</span></div>
+                            <div class="flex flex-col hover:bg-red-50"><span class="text-[10px] font-bold text-[#D42027] uppercase tracking-widest mb-1">Head Postman</span><span id="colF" class="text-2xl font-black text-gray-800">-</span></div>
+                            <div class="flex flex-col hover:bg-red-50"><span class="text-[10px] font-bold text-[#D42027] uppercase tracking-widest mb-1">Cash Overseer</span><span id="colG" class="text-2xl font-black text-gray-800">-</span></div>
+                            <div class="flex flex-col hover:bg-red-100 border-t-2 border-[#D42027] md:border-t-0"><span class="text-[10px] font-bold text-[#D42027] uppercase tracking-widest mb-1">Total Beats (Last Column)</span><span id="colB" class="text-3xl font-black text-[#D42027]">-</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="emptyState" class="text-center py-10">
+                    <div class="bg-gray-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg class="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+                    <p id="mainInfoText" class="text-gray-400 font-medium text-sm">Ready for search</p>
+                </div>
+            </div>
+
+            <!-- PAGE 2: DATA SHEET -->
+            <div id="page-data" class="page-container hidden">
+                <div class="glass-card rounded-2xl shadow-2xl overflow-hidden mb-6 border-t-4 border-[#FFD200]">
+                    <!-- Data Sheet Header with Download Buttons -->
+                    <div class="indiapost-gradient px-6 py-4 flex flex-col lg:flex-row justify-between items-center gap-4">
+                        <div class="flex flex-col">
+                            <h2 class="text-xl font-bold text-white uppercase tracking-wider text-center lg:text-left">Delivery Network Sheet</h2>
+                            <div class="flex items-center gap-2 text-[#FFD200] text-xs font-bold mt-1 justify-center lg:justify-start">
+                                <span id="sheetCount">0</span> OFFICES LOADED
+                            </div>
+                        </div>
+                        
+                        <!-- Download Actions -->
+                        <div class="flex flex-wrap justify-center gap-3">
+                            <button onclick="downloadExcel()" class="download-btn flex items-center gap-2 bg-white text-[#D42027] px-4 py-2 rounded-lg font-bold text-xs uppercase shadow-sm">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+                                Excel
+                            </button>
+                            <button onclick="downloadPDF()" class="download-btn flex items-center gap-2 bg-[#FFD200] text-[#D42027] px-4 py-2 rounded-lg font-bold text-xs uppercase shadow-sm">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3.5h-1.25V11H18V9.5h-1.25V13H15V7h4.5v1zM9 10h1V8H9v2zm5.5 2h1V8h-1v4z"/></svg>
+                                PDF Report
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table id="fullDataTable" class="w-full text-left border-collapse min-w-[1000px]">
+                            <thead class="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th class="px-4 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">Sl. No.</th>
+                                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Office Name</th>
+                                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Postman</th>
+                                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Daksevak</th>
+                                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Non-Del</th>
+                                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Head PM</th>
+                                    <th class="px-6 py-4 text-[10px] font-bold text-gray-500 uppercase tracking-widest">Cash OV</th>
+                                    <th class="px-6 py-4 text-[10px] font-bold text-[#D42027] uppercase tracking-widest bg-red-50">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sheetTableBody" class="divide-y divide-gray-100 bg-white text-sm">
+                                <!-- Data populated by JS -->
+                            </tbody>
+                            <tfoot id="sheetTableFooter">
+                                <!-- Totals populated by JS -->
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+    
+    <footer class="border-t border-gray-100 py-4 text-center text-gray-400 text-[10px]">
+        <p>&copy; 2024 India Post Delivery Beat Monitoring Tool</p>
+    </footer>
+
+    <script>
+        const SHEET_ID = '1GZD-IuThsSmIWfnlcLCew_N8dbiEaelXknyPYxVd1bQ';
+        const GID = '0';
+        const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
+
+        let deliveryData = [];
+
+        function showPage(pageName) {
+            document.querySelectorAll('.page-container').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`page-${pageName}`).classList.remove('hidden');
+            
+            document.getElementById('nav-search').classList.remove('nav-active');
+            document.getElementById('nav-data').classList.remove('nav-active');
+            document.getElementById(`nav-${pageName}`).classList.add('nav-active');
+
+            if (pageName === 'data') renderDataSheet();
+        }
+
+        window.onload = () => {
+            fetchData();
+        };
+
+        async function fetchData() {
+            setLoading(true);
+            try {
+                const response = await fetch(CSV_URL);
+                if (!response.ok) throw new Error('Network error');
+                const csvText = await response.text();
+                deliveryData = parseCSV(csvText);
+                
+                updateStats(deliveryData);
+                showStatus('Sync Complete', 'text-green-600');
+                document.getElementById('mainInfoText').innerText = 'Explore the network using search or data sheet';
+            } catch (error) {
+                console.error(error);
+                showStatus('Connection failed', 'text-[#D42027]');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function parseCSV(text) {
+            const rows = text.split(/\r?\n/);
+            const data = [];
+            for (let i = 1; i < rows.length; i++) {
+                if (!rows[i].trim()) continue;
+                const cols = rows[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+                data.push({
+                    name: cols[0]?.replace(/^"|"$/g, '').trim() || '',
+                    total: cols[1]?.replace(/^"|"$/g, '').trim() || '0',
+                    postman: cols[2]?.replace(/^"|"$/g, '').trim() || '0',
+                    daksevak: cols[3]?.replace(/^"|"$/g, '').trim() || '0',
+                    nonDelivery: cols[4]?.replace(/^"|"$/g, '').trim() || '0',
+                    headPostman: cols[5]?.replace(/^"|"$/g, '').trim() || '0',
+                    cashOverseer: cols[6]?.replace(/^"|"$/g, '').trim() || '0'
+                });
+            }
+            return data;
+        }
+
+        function updateStats(data) {
+            if (!data.length) return;
+            let totalBeats = 0, totalPM = 0, totalDS = 0;
+            data.forEach(item => {
+                totalBeats += parseInt(item.total) || 0;
+                totalPM += parseInt(item.postman) || 0;
+                totalDS += parseInt(item.daksevak) || 0;
+            });
+            document.getElementById('statOffices').innerText = data.length;
+            document.getElementById('statBeats').innerText = totalBeats;
+            document.getElementById('statRatio').innerText = `${totalPM} / ${totalDS}`;
+            document.getElementById('statsSection').classList.replace('opacity-0', 'opacity-100');
+            document.getElementById('sheetCount').innerText = data.length;
+        }
+
+        function renderDataSheet() {
+            const body = document.getElementById('sheetTableBody');
+            const footer = document.getElementById('sheetTableFooter');
+            body.innerHTML = '';
+            
+            let sums = { total: 0, postman: 0, daksevak: 0, nonDelivery: 0, headPM: 0, cashOV: 0 };
+
+            deliveryData.forEach((item, index) => {
+                sums.total += parseInt(item.total) || 0;
+                sums.postman += parseInt(item.postman) || 0;
+                sums.daksevak += parseInt(item.daksevak) || 0;
+                sums.nonDelivery += parseInt(item.nonDelivery) || 0;
+                sums.headPM += parseInt(item.headPostman) || 0;
+                sums.cashOV += parseInt(item.cashOverseer) || 0;
+
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition-colors';
+                row.innerHTML = `
+                    <td class="px-4 py-4 text-center font-bold text-gray-400">${index + 1}</td>
+                    <td class="px-6 py-4 font-bold text-gray-800">${item.name}</td>
+                    <td class="px-6 py-4 text-gray-700">${item.postman}</td>
+                    <td class="px-6 py-4 text-gray-700">${item.daksevak}</td>
+                    <td class="px-6 py-4 text-gray-500 italic">${item.nonDelivery}</td>
+                    <td class="px-6 py-4 text-gray-700">${item.headPostman}</td>
+                    <td class="px-6 py-4 text-gray-700">${item.cashOverseer}</td>
+                    <td class="px-6 py-4 font-black text-[#D42027] bg-red-50/30">${item.total}</td>
+                `;
+                body.appendChild(row);
+            });
+
+            footer.innerHTML = `
+                <tr class="grand-total-row font-black text-gray-900">
+                    <td class="px-4 py-6 text-center text-gray-400">-</td>
+                    <td class="px-6 py-6 uppercase tracking-wider">Grand Total (57 Offices)</td>
+                    <td class="px-6 py-6">${sums.postman}</td>
+                    <td class="px-6 py-6">${sums.daksevak}</td>
+                    <td class="px-6 py-6">${sums.nonDelivery}</td>
+                    <td class="px-6 py-6">${sums.headPM}</td>
+                    <td class="px-6 py-6">${sums.cashOV}</td>
+                    <td class="px-6 py-6 text-[#D42027] text-xl">${sums.total}</td>
+                </tr>
+            `;
+        }
+
+        function downloadExcel() {
+            if (!deliveryData.length) return;
+            const excelRows = deliveryData.map((item, index) => ({
+                'Sl. No.': index + 1,
+                'Office Name': item.name,
+                'Postman Beats': parseInt(item.postman),
+                'Daksevak Beats': parseInt(item.daksevak),
+                'Non-Delivery': parseInt(item.nonDelivery),
+                'Head Postman': parseInt(item.headPostman),
+                'Cash Overseer': parseInt(item.cashOverseer),
+                'Total Beats': parseInt(item.total)
+            }));
+            const worksheet = XLSX.utils.json_to_sheet(excelRows);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Delivery Network");
+            XLSX.writeFile(workbook, "India_Post_Delivery_Beats.xlsx");
+        }
+
+        function downloadPDF() {
+            if (!deliveryData.length) return;
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('l', 'mm', 'a4');
+            doc.setFontSize(18);
+            doc.setTextColor(212, 32, 39);
+            doc.text("India Post Delivery Beat Management Report", 14, 15);
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text(`Total Records: ${deliveryData.length} offices | Generated on: ${new Date().toLocaleDateString()}`, 14, 22);
+            doc.autoTable({
+                html: '#fullDataTable',
+                startY: 30,
+                theme: 'striped',
+                headStyles: { 
+                    fillColor: [212, 32, 39],
+                    textColor: [255, 255, 255],
+                    fontSize: 10,
+                    halign: 'center'
+                },
+                columnStyles: {
+                    0: { halign: 'center' },
+                    7: { fontStyle: 'bold', textColor: [212, 32, 39] }
+                },
+                footStyles: {
+                    fillColor: [255, 210, 0],
+                    textColor: [0, 0, 0],
+                    fontStyle: 'bold'
+                }
+            });
+            doc.save("India_Post_Delivery_Report.pdf");
+        }
+
+        const searchInput = document.getElementById('officeSearch');
+        const suggestionsBox = document.getElementById('suggestions');
+        
+        searchInput.addEventListener('input', (e) => {
+            const val = e.target.value.toLowerCase();
+            suggestionsBox.innerHTML = '';
+            if (!val || !deliveryData.length) { suggestionsBox.classList.add('hidden'); return; }
+
+            const filtered = deliveryData.filter(item => item.name.toLowerCase().includes(val)).slice(0, 10);
+
+            if (filtered.length > 0) {
+                filtered.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'suggestion-item px-5 py-4 cursor-pointer border-b border-gray-50 last:border-0 transition-all font-semibold';
+                    div.innerHTML = item.name.replace(new RegExp(`(${val})`, 'gi'), '<span class="text-[#D42027] underline">$1</span>');
+                    div.onclick = () => {
+                        searchInput.value = item.name;
+                        suggestionsBox.classList.add('hidden');
+                        displayResult(item);
+                    };
+                    suggestionsBox.appendChild(div);
+                });
+                suggestionsBox.classList.remove('hidden');
+            } else {
+                suggestionsBox.classList.add('hidden');
+            }
+        });
+
+        function displayResult(office) {
+            document.getElementById('resultTitle').innerText = office.name;
+            document.getElementById('colB').innerText = office.total;
+            document.getElementById('colC').innerText = office.postman;
+            document.getElementById('colD').innerText = office.daksevak;
+            document.getElementById('colE').innerText = office.nonDelivery;
+            document.getElementById('colF').innerText = office.headPostman;
+            document.getElementById('colG').innerText = office.cashOverseer;
+            document.getElementById('resultContainer').classList.remove('hidden');
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('resultContainer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function setLoading(isLoading) {
+            const fetchBtn = document.getElementById('fetchBtn');
+            const btnText = document.getElementById('btnText');
+            const btnLoader = document.getElementById('btnLoader');
+            if (isLoading) {
+                btnText.classList.add('hidden');
+                btnLoader.classList.remove('hidden');
+                fetchBtn.disabled = true;
+            } else {
+                btnText.classList.remove('hidden');
+                btnLoader.classList.add('hidden');
+                fetchBtn.disabled = false;
+            }
+        }
+
+        function showStatus(msg, colorClass) {
+            const statusMsg = document.getElementById('statusMsg');
+            statusMsg.innerText = msg;
+            statusMsg.className = `mt-4 text-sm text-center font-bold ${colorClass}`;
+            setTimeout(() => { statusMsg.innerText = ''; }, 3000);
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
+                suggestionsBox.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
